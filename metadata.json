@@ -1,0 +1,6 @@
+{
+  "name": "السبحة",
+  "description": "تطبيق السبحة العراقي الروحاني للاستغفار والأعمال بالمسبحة مع تذكيرات يومية وأصوات روحانية ومؤثرات زجاجية",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserStatsProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.totalIstighfar is int && data.totalIstighfar >= 0 &&
+             data.totalSalawat is int && data.totalSalawat >= 0 &&
+             data.totalTasbih is int && data.totalTasbih >= 0 &&
+             data.currentStreak is int && data.currentStreak >= 0 &&
+             data.dailyGoal is int && data.dailyGoal >= 1 && data.dailyGoal <= 100000 &&
+             data.preferredSound in ['feroza', 'wood', 'silent'] &&
+             data.ambientEnabled is bool &&
+             data.reminderEnabled is bool &&
+             data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
+             data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59;
+    }
+
+    function isValidDhikrEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.subtitle is string && data.subtitle.size() <= 200 &&
+             data.category in ['ISTIGHFAR', 'ZAHRA', 'SALAWAT', 'ZIARA', 'CUSTOM'] &&
+             data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 100000 &&
+             data.currentCount is int && data.currentCount >= 0 && data.currentCount <= 100000 &&
+             data.totalCompletedCount is int && data.totalCompletedCount >= 0 && data.totalCompletedCount <= 100000000 &&
+             data.cyclesCompleted is int && data.cyclesCompleted >= 0 && data.cyclesCompleted <= 1000000 &&
+             data.preset is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000;
+    }
+
+    function isValidDailyLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+             data.istighfarCount is int && data.istighfarCount >= 0 && data.istighfarCount <= 1000000 &&
+             data.salawatCount is int && data.salawatCount >= 0 && data.salawatCount <= 1000000 &&
+             data.totalCount is int && data.totalCount >= 0 && data.totalCount <= 1000000;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'totalIstighfar', 'totalSalawat', 'totalTasbih',
+                         'currentStreak', 'dailyGoal', 'preferredSound', 'ambientEnabled',
+                         'reminderEnabled', 'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'totalIstighfar', 'totalSalawat', 'totalTasbih',
+                         'currentStreak', 'dailyGoal', 'preferredSound', 'ambientEnabled',
+                         'reminderEnabled', 'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserStatsProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       isValidUserStatsProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'totalIstighfar', 'totalSalawat', 'totalTasbih',
+                         'currentStreak', 'dailyGoal', 'preferredSound', 'ambientEnabled',
+                         'reminderEnabled', 'reminderHour', 'reminderMinute', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      match /dhikr_items/{dhikrId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(dhikrId);
+        allow list: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(dhikrId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'subtitle', 'category', 'targetCount', 'currentCount',
+                           'totalCompletedCount', 'cyclesCompleted', 'preset', 'sortOrder',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'subtitle', 'category', 'targetCount', 'currentCount',
+                           'totalCompletedCount', 'cyclesCompleted', 'preset', 'sortOrder',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidDhikrEntry(incoming());
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(dhikrId) &&
+                         isValidDhikrEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'subtitle', 'category', 'targetCount', 'currentCount',
+                           'totalCompletedCount', 'cyclesCompleted', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(dhikrId);
+      }
+
+      match /daily_logs/{logDate} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(logDate);
+        allow list: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(logDate) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'istighfarCount', 'salawatCount', 'totalCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'istighfarCount', 'salawatCount', 'totalCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidDailyLog(incoming());
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(logDate) &&
+                         isValidDailyLog(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'istighfarCount', 'salawatCount', 'totalCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(logDate);
+      }
+    }
+  }
+}

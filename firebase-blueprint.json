@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserStatsProfile": {
+      "title": "UserStatsProfile",
+      "description": "Devotional statistics and sound/reminder preferences for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the sanctuary profile."
+        },
+        "totalIstighfar": {
+          "type": "integer",
+          "description": "Lifetime Istighfar count."
+        },
+        "totalSalawat": {
+          "type": "integer",
+          "description": "Lifetime Salawat count."
+        },
+        "totalTasbih": {
+          "type": "integer",
+          "description": "Lifetime total beads counted across all acts."
+        },
+        "currentStreak": {
+          "type": "integer",
+          "description": "Consecutive active days count."
+        },
+        "dailyGoal": {
+          "type": "integer",
+          "description": "Daily target bead count."
+        },
+        "preferredSound": {
+          "type": "string",
+          "enum": ["feroza", "wood", "silent"],
+          "description": "Selected bead tap sound profile."
+        },
+        "ambientEnabled": {
+          "type": "boolean",
+          "description": "Whether spiritual sanctuary ambient audio is enabled."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether daily Istighfar reminder notification is active."
+        },
+        "reminderHour": {
+          "type": "integer",
+          "description": "Hour of day (0-23) for daily Istighfar reminder."
+        },
+        "reminderMinute": {
+          "type": "integer",
+          "description": "Minute of hour (0-59) for daily Istighfar reminder."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "totalIstighfar",
+        "totalSalawat",
+        "totalTasbih",
+        "currentStreak",
+        "dailyGoal",
+        "preferredSound",
+        "ambientEnabled",
+        "reminderEnabled",
+        "reminderHour",
+        "reminderMinute",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DhikrEntry": {
+      "title": "DhikrEntry",
+      "description": "A Tasbih or devotional dhikr act tracked with target and completed cycles.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Arabic dhikr phrase."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Virtue, source, or devotional subtitle."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ISTIGHFAR", "ZAHRA", "SALAWAT", "ZIARA", "CUSTOM"],
+          "description": "Devotional category."
+        },
+        "targetCount": {
+          "type": "integer",
+          "description": "Beads per cycle (e.g. 33, 34, 100)."
+        },
+        "currentCount": {
+          "type": "integer",
+          "description": "Current progress within active cycle."
+        },
+        "totalCompletedCount": {
+          "type": "integer",
+          "description": "Total lifetime beads counted for this dhikr."
+        },
+        "cyclesCompleted": {
+          "type": "integer",
+          "description": "Number of full cycles completed."
+        },
+        "preset": {
+          "type": "boolean",
+          "description": "True for built-in Iraqi Shia devotional presets, false for user-created."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display ordering index."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "subtitle",
+        "category",
+        "targetCount",
+        "currentCount",
+        "totalCompletedCount",
+        "cyclesCompleted",
+        "preset",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyDhikrLog": {
+      "title": "DailyDhikrLog",
+      "description": "Daily summary of Istighfar, Salawat, and total tasbih counts keyed by yyyy-MM-dd.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Date key in yyyy-MM-dd format."
+        },
+        "istighfarCount": {
+          "type": "integer",
+          "description": "Istighfar count recorded on this day."
+        },
+        "salawatCount": {
+          "type": "integer",
+          "description": "Salawat count recorded on this day."
+        },
+        "totalCount": {
+          "type": "integer",
+          "description": "Total beads counted on this day."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "istighfarCount",
+        "salawatCount",
+        "totalCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserStatsProfile"
+      },
+      "description": "Per-user devotional profile, lifetime counters, and reminder preferences."
+    },
+    "/users/{userId}/dhikr_items/{dhikrId}": {
+      "schema": {
+        "$ref": "#/entities/DhikrEntry"
+      },
+      "description": "User's Tasbih and devotional dhikr presets and custom entries."
+    },
+    "/users/{userId}/daily_logs/{logDate}": {
+      "schema": {
+        "$ref": "#/entities/DailyDhikrLog"
+      },
+      "description": "Daily aggregated devotional activity logs per date."
+    }
+  }
+}

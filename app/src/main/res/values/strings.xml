@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">السبحة</string>
+    <string name="app_subtitle">واحة الاستغفار والأعمال الروحانية</string>
+    <string name="notification_channel_name">تذكير الاستغفار اليومي</string>
+    <string name="notification_channel_desc">إشعارات يومية للتذكير بالاستغفار والأعمال بالمسبحة</string>
+    <string name="notification_title_default">وقت الاستغفار والذكر</string>
+    <string name="notification_body_default">أستغفر الله ربي وأتوب إليه — جدّد قلبك بوردك اليومي في السبحة</string>
+    <string name="auth_google_sign_in">تسجيل الدخول بحساب Google</string>
+    <string name="auth_guest_enter">الدخول كضيف</string>
+    <string name="tab_qasidas_label">القصائد</string>
+    <string name="qasidas_channel_title">الرادود الحاج باسم الكربلائي</string>
+    <string name="qasidas_channel_subtitle">القناة الرسمية على يوتيوب • \@BasimKarbalaei</string>
+    <string name="qasidas_search_hint">ابحث في قصائد القناة الرسمية...</string>
+    <string name="qasidas_load_more">تحميل المزيد من القصائد</string>
+</resources>
