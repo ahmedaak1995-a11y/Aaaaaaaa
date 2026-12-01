@@ -1,0 +1,159 @@
+name: Build Android Debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-debug-apk:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Detect Android project root, Gradle wrapper, and application module
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PROJECT_DIR=""
+          for candidate in "." "android" "android-app"; do
+            if [ -f "${candidate}/settings.gradle.kts" ] || [ -f "${candidate}/settings.gradle" ]; then
+              PROJECT_DIR="${candidate}"
+              break
+            fi
+          done
+
+          if [ -z "${PROJECT_DIR}" ]; then
+            FOUND_SETTINGS=$(find . -maxdepth 4 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -not -path "*/.*" | head -n 1 || true)
+            if [ -n "${FOUND_SETTINGS}" ]; then
+              PROJECT_DIR=$(dirname "${FOUND_SETTINGS}")
+            fi
+          fi
+
+          if [ -z "${PROJECT_DIR}" ]; then
+            echo "::error::Could not locate an Android Gradle project (settings.gradle or settings.gradle.kts not found)."
+            exit 1
+          fi
+
+          if [ ! -f "${PROJECT_DIR}/gradlew" ]; then
+            echo "::error::Gradle wrapper (gradlew) was not found in Android project root '${PROJECT_DIR}'."
+            exit 1
+          fi
+
+          APP_MODULE=""
+          for build_file in "${PROJECT_DIR}"/*/build.gradle.kts "${PROJECT_DIR}"/*/build.gradle; do
+            if [ -f "${build_file}" ] && grep -qE "com\.android\.application|libs\.plugins\.android\.application" "${build_file}"; then
+              APP_MODULE=$(basename "$(dirname "${build_file}")")
+              break
+            fi
+          done
+
+          if [ -z "${APP_MODULE}" ]; then
+            if [ -f "${PROJECT_DIR}/app/build.gradle.kts" ] || [ -f "${PROJECT_DIR}/app/build.gradle" ]; then
+              APP_MODULE="app"
+            else
+              echo "::error::Could not locate an Android application module inside '${PROJECT_DIR}'."
+              exit 1
+            fi
+          fi
+
+          echo "Detected Android project root: ${PROJECT_DIR}"
+          echo "Detected application module: ${APP_MODULE}"
+          echo "project_dir=${PROJECT_DIR}" >> "$GITHUB_OUTPUT"
+          echo "app_module=${APP_MODULE}" >> "$GITHUB_OUTPUT"
+
+      - name: Grant execute permission to Gradle wrapper
+        shell: bash
+        run: chmod +x "${{ steps.detect.outputs.project_dir }}/gradlew"
+
+      - name: Restore or prepare debug keystore for signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${{ steps.detect.outputs.project_dir }}"
+          APP_MODULE="${{ steps.detect.outputs.app_module }}"
+
+          if [ ! -f "debug.keystore" ]; then
+            if [ -f "debug.keystore.base64" ]; then
+              echo "Restoring debug.keystore from debug.keystore.base64..."
+              tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+            elif grep -q "debug.keystore" "${APP_MODULE}/build.gradle.kts" "${APP_MODULE}/build.gradle" 2>/dev/null; then
+              echo "Generating standard Android debug.keystore..."
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+      - name: Clean stale project Gradle and module build caches
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${{ steps.detect.outputs.project_dir }}"
+          echo "Removing stale .gradle and ${{ steps.detect.outputs.app_module }}/build caches..."
+          rm -rf .gradle
+          rm -rf "${{ steps.detect.outputs.app_module }}/build"
+
+      - name: Build Debug APK with Gradle wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${{ steps.detect.outputs.project_dir }}"
+          ./gradlew ":${{ steps.detect.outputs.app_module }}:assembleDebug" --stacktrace --no-daemon
+
+      - name: Locate and verify generated Debug APK
+        id: locate_apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_SEARCH_DIR="${{ steps.detect.outputs.project_dir }}/${{ steps.detect.outputs.app_module }}/build/outputs/apk"
+
+          if [ ! -d "${APK_SEARCH_DIR}" ]; then
+            echo "::error::APK output directory '${APK_SEARCH_DIR}' does not exist after Gradle build."
+            exit 1
+          fi
+
+          STAGING_DIR="${RUNNER_TEMP}/android-debug-apk"
+          rm -rf "${STAGING_DIR}"
+          mkdir -p "${STAGING_DIR}"
+
+          APK_COUNT=0
+          while IFS= read -r apk_file; do
+            if [ -s "${apk_file}" ]; then
+              cp "${apk_file}" "${STAGING_DIR}/"
+              echo "Found valid debug APK: ${apk_file} ($(stat -c%s "${apk_file}") bytes)"
+              APK_COUNT=$((APK_COUNT + 1))
+            fi
+          done < <(find "${APK_SEARCH_DIR}" -type f \( -path "*/debug/*.apk" -o -name "*debug*.apk" \) ! -name "*androidTest*" | sort)
+
+          if [ "${APK_COUNT}" -eq 0 ]; then
+            echo "::error::No valid debug APK file was generated under '${APK_SEARCH_DIR}'."
+            exit 1
+          fi
+
+          echo "staging_dir=${STAGING_DIR}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-app-debug-apk
+          path: ${{ steps.locate_apk.outputs.staging_dir }}/*.apk
+          if-no-files-found: error
